@@ -1,27 +1,26 @@
+
 #ifndef TERRACORE_HAL_I2C_BUS_HPP
 #define TERRACORE_HAL_I2C_BUS_HPP
 
-#include <expected>
-
-#include "esp_err.h"
 #include "driver/i2c_master.h"
+
+#include "terracore/core/types.hpp"
+#include "terracore/core/result.hpp"
 
 namespace terracore::hal {
 
 class I2cBus final {
 public:
     [[nodiscard]]
-    static std::expected<I2cBus, esp_err_t> create(
+    static core::Result<I2cBus> create(
         const i2c_master_bus_config_t& config
     ) noexcept;
 
     ~I2cBus() noexcept;
 
-    // Disable copy semantics
     I2cBus(const I2cBus&) = delete;
     I2cBus& operator=(const I2cBus&) = delete;
 
-    // Move semantics
     I2cBus(I2cBus&& other) noexcept;
     I2cBus& operator=(I2cBus&& other) noexcept;
 
@@ -31,8 +30,16 @@ public:
     [[nodiscard]]
     i2c_master_bus_handle_t native_handle() const noexcept;
 
+    [[nodiscard]]
+    core::Result<bool> probe(
+        core::u16 address,
+        int timeout_ms = 50
+    ) const noexcept;
+
 private:
-    explicit I2cBus(i2c_master_bus_handle_t handle) noexcept;
+    explicit I2cBus(
+        i2c_master_bus_handle_t handle
+    ) noexcept;
 
     void destroy() noexcept;
 

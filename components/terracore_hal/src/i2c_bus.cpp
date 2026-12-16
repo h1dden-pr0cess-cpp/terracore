@@ -1,5 +1,6 @@
 
 #include "terracore/hal/i2c_bus.hpp"
+#include "terracore/hal/detail/esp_error.hpp"
 
 #include <utility>
 
@@ -8,12 +9,12 @@
 namespace terracore::hal {
 
 namespace {
-
 constexpr char TAG[] = "I2cBus";
+}
 
-} // namespace
-
-I2cBus::I2cBus(i2c_master_bus_handle_t handle) noexcept
+I2cBus::I2cBus(
+    i2c_master_bus_handle_t handle
+) noexcept
     : handle_{handle}
 {
 }
@@ -23,17 +24,19 @@ I2cBus::~I2cBus() noexcept
     destroy();
 }
 
-std::expected<I2cBus, esp_err_t> I2cBus::create(
+core::Result<I2cBus> I2cBus::create(
     const i2c_master_bus_config_t& config
 ) noexcept
 {
     i2c_master_bus_handle_t handle = nullptr;
 
-    const esp_err_t result =
+    const auto result =
         i2c_new_master_bus(&config, &handle);
 
     if (result != ESP_OK) {
-        return std::unexpected(result);
+        return std::unexpected{
+            detail::from_esp_error(result)
+        };
     }
 
     return I2cBus{handle};
@@ -49,7 +52,10 @@ I2cBus& I2cBus::operator=(I2cBus&& other) noexcept
     if (this != &other) {
         destroy();
 
-        handle_ = std::exchange(other.handle_, nullptr);
+        handle_ = std::exchange(
+            other.handle_,
+            nullptr
+        );
     }
 
     return *this;
@@ -60,18 +66,57 @@ bool I2cBus::valid() const noexcept
     return handle_ != nullptr;
 }
 
-i2c_master_bus_handle_t I2cBus::native_handle() const noexcept
+i2c_master_bus_handle_t
+I2cBus::native_handle() const noexcept
 {
     return handle_;
 }
 
+core::Result<bool> I2cBus::probe(
+    core::u16 address,
+    int timeout_ms
+) const noexcept
+{
+    if (!valid()) {
+        return core::fail(
+            core::ErrorCode::InvalidState
+        );
+    }
+
+    if (address > 0x7F || timeout_ms <= 0) {
+        return core::fail(
+            core::ErrorCode::InvalidArgument
+        );
+    }
+
+    const auto result = i2c_master_probe(
+        handle_,
+        address,
+        timeout_ms
+    );
+
+    switch (result) {
+        case ESP_OK:
+            return true;
+
+        case ESP_ERR_NOT_FOUND:
+            return false;
+
+        default:
+            return std::unexpected{
+                detail::from_esp_error(result)
+            };
+    }
+}
+
 void I2cBus::destroy() noexcept
 {
-    if (handle_ == nullptr) {
+    if (!valid()) {
         return;
     }
 
-    const esp_err_t result = i2c_del_master_bus(handle_);
+    const auto result =
+        i2c_del_master_bus(handle_);
 
     if (result != ESP_OK) {
         ESP_LOGE(
@@ -80,7 +125,6 @@ void I2cBus::destroy() noexcept
             esp_err_to_name(result)
         );
 
-        // Resource lifetime contract violation.
         ESP_ERROR_CHECK(result);
     }
 

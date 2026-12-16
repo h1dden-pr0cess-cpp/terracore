@@ -7,9 +7,13 @@ idf_component_register(
 
     REQUIRES
         esp_driver_i2c
+        terracore_core
 
     PRIV_REQUIRES
         log
 )
 
-target_compile_features(${COMPONENT_LIB} PUBLIC cxx_std_23)
+target_compile_features(
+    ${COMPONENT_LIB}
+    PUBLIC cxx_std_23
+)
