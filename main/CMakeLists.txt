@@ -1,6 +1,12 @@
 idf_component_register(
-    SRCS "main.cpp"
-    INCLUDE_DIRS "."
+    SRCS
+        "main.cpp"
+
+    INCLUDE_DIRS
+        "."
+
+    REQUIRES
+        terracore_hal
 )
 
 target_compile_features(${COMPONENT_LIB} PUBLIC cxx_std_23)
