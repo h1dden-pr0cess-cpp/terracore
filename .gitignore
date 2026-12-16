@@ -1,0 +1,10 @@
+/build/
+/managed_components/
+/.cache/
+
+sdkconfig
+sdkconfig.old
+compile_commands.json
+
+*.swp
+*.swo
