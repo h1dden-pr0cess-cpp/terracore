@@ -5,9 +5,100 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
+#include <array>
+
+#include "terracore/hal/i2c_device.hpp"
+#include "esp_rom_sys.h"
+
+
 namespace {
 
+
 constexpr char TAG[] = "TerraCore";
+
+void test_sht41(
+    const terracore::hal::I2cBus& bus
+) noexcept
+{
+    using namespace terracore;
+
+    auto device = hal::I2cDevice::create(bus, 0x44);
+
+    if (!device) {
+        ESP_LOGE(TAG, "Failed to create SHT41");
+        return;
+    }
+
+    constexpr std::array<core::u8, 1> command{
+        0xFD
+    };
+
+    std::array<core::u8, 6> buffer{};
+
+    auto result = device->write(command);
+
+    if (!result) {
+        ESP_LOGE(TAG, "SHT41 write failed: %d",
+            static_cast<int>(result.error().native_code));
+        return;
+    }
+
+    esp_rom_delay_us(10'000);
+
+    result = device->read(buffer);
+
+    if (!result) {
+        ESP_LOGE(TAG, "SHT41 read failed: %d",
+            static_cast<int>(result.error().native_code));
+        return;
+    }
+
+    ESP_LOGI(TAG, "SHT41 test PASSED");
+
+    ESP_LOG_BUFFER_HEX(
+        TAG,
+        buffer.data(),
+        buffer.size()
+    );
+}
+
+void test_ds3231(
+    const terracore::hal::I2cBus& bus
+) noexcept
+{
+    using namespace terracore;
+
+    auto device = hal::I2cDevice::create(bus, 0x68);
+
+    if (!device) {
+        ESP_LOGE(TAG, "Failed to create DS3231");
+        return;
+    }
+
+    constexpr std::array<core::u8, 1> tx{
+        0x00
+    };
+
+    std::array<core::u8, 7> rx{};
+
+    const auto result = device->write_read(tx, rx);
+
+    if (!result) {
+        ESP_LOGE(TAG, "DS3231 read failed: %d",
+            static_cast<int>(result.error().native_code));
+        return;
+    }
+
+    ESP_LOGI(TAG, "DS3231 test PASSED");
+
+    ESP_LOG_BUFFER_HEX(
+        TAG,
+        rx.data(),
+        rx.size()
+    );
+}
+
+
 
 void scan_i2c(
     const terracore::hal::I2cBus& bus
@@ -89,6 +180,9 @@ extern "C" void app_main()
     ESP_LOGI(TAG, "I2C bus initialized successfully");
 
     scan_i2c(*bus);
+
+    test_sht41(*bus);
+    test_ds3231(*bus);
 
     while (true) {
         vTaskDelay(pdMS_TO_TICKS(1000));

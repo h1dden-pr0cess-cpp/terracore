@@ -1,6 +1,7 @@
 idf_component_register(
     SRCS
         "src/i2c_bus.cpp"
+        "src/i2c_device.cpp"
 
     INCLUDE_DIRS
         "include"
