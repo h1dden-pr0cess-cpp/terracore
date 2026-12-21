@@ -10,11 +10,31 @@
 #include "terracore/hal/i2c_device.hpp"
 #include "esp_rom_sys.h"
 
+#include "terracore/core/crc8.hpp"
 
 namespace {
 
 
 constexpr char TAG[] = "TerraCore";
+
+using namespace terracore;
+
+constexpr std::array<core::u8, 2> temperature{
+    0x69, 0x27
+};
+
+constexpr std::array<core::u8, 2> humidity{
+    0x38, 0x65
+};
+
+constexpr std::array<core::u8, 2> reference{
+    0xBE, 0xEF
+};
+
+static_assert(core::crc8(temperature) == 0x06);
+static_assert(core::crc8(humidity) == 0x4A);
+static_assert(core::crc8(reference) == 0x92);
+static_assert(core::crc8({}) == 0xFF);
 
 void test_sht41(
     const terracore::hal::I2cBus& bus
