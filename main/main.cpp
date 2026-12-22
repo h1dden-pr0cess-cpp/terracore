@@ -13,6 +13,8 @@
 #include "terracore/core/crc8.hpp"
 #include "terracore/core/endian.hpp"
 
+#include "terracore/drivers/concepts/i2c_transport.hpp"
+
 
 namespace {
 
@@ -88,6 +90,28 @@ constexpr bool test_endian32() noexcept
 
 static_assert(test_endian16());
 static_assert(test_endian32());
+
+
+static_assert(
+    terracore::drivers::I2cTransport<
+        terracore::hal::I2cDevice
+    >
+);
+
+static_assert(
+    !terracore::drivers::I2cTransport<int>
+);
+
+struct InvalidTransport {
+    terracore::core::Status write(
+        std::span<const terracore::core::u8> tx,
+        int timeout_ms
+    ) noexcept;
+};
+
+static_assert(
+    !terracore::drivers::I2cTransport<InvalidTransport>
+);
 
 void test_sht41(
     const terracore::hal::I2cBus& bus
