@@ -15,6 +15,13 @@
 
 #include "terracore/drivers/concepts/i2c_transport.hpp"
 
+#include "terracore/drivers/concepts/delay.hpp"
+
+#include "terracore/hal/freertos_delay.hpp"
+#include "terracore/drivers/concepts/delay.hpp"
+
+#include "esp_timer.h"
+#include "terracore/hal/freertos_delay.hpp"
 
 namespace {
 
@@ -112,6 +119,38 @@ struct InvalidTransport {
 static_assert(
     !terracore::drivers::I2cTransport<InvalidTransport>
 );
+
+struct MockDelay {
+    void sleep_ms(terracore::core::u32 milliseconds) noexcept;
+};
+
+static_assert(terracore::drivers::Delay<MockDelay>);
+static_assert(!terracore::drivers::Delay<int>);
+
+static_assert(
+    terracore::drivers::Delay<
+        terracore::hal::FreeRtosDelay
+    >
+);
+
+void test_delay() noexcept
+{
+    terracore::hal::FreeRtosDelay delay;
+
+    const auto start = esp_timer_get_time();
+
+    delay.sleep_ms(10);
+
+    const auto end = esp_timer_get_time();
+    const auto elapsed = end - start;
+
+    ESP_LOGI(
+        TAG,
+        "Requested: 10000 us, elapsed: %lld us",
+        static_cast<long long>(elapsed)
+    );
+}
+
 
 void test_sht41(
     const terracore::hal::I2cBus& bus
@@ -280,6 +319,8 @@ extern "C" void app_main()
 
     test_sht41(*bus);
     test_ds3231(*bus);
+
+    test_delay();
 
     while (true) {
         vTaskDelay(pdMS_TO_TICKS(1000));
