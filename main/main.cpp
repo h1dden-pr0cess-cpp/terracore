@@ -23,6 +23,8 @@
 #include "esp_timer.h"
 #include "terracore/hal/freertos_delay.hpp"
 
+#include "terracore/drivers/sht41/sht41.hpp"
+
 namespace {
 
 
@@ -152,49 +154,44 @@ void test_delay() noexcept
 }
 
 
-void test_sht41(
-    const terracore::hal::I2cBus& bus
-) noexcept
+void test_sht41(const terracore::hal::I2cBus& bus) noexcept
 {
-    using namespace terracore;
+    auto device = terracore::hal::I2cDevice::create(bus, 0x44);
 
-    auto device = hal::I2cDevice::create(bus, 0x44);
-
-    if (!device) {
-        ESP_LOGE(TAG, "Failed to create SHT41");
+    if (!device)
+    {
+        ESP_LOGE(TAG, "Failed to create SHT41 device");
         return;
     }
 
-    constexpr std::array<core::u8, 1> command{
-        0xFD
-    };
+    terracore::hal::FreeRtosDelay delay;
 
-    std::array<core::u8, 6> buffer{};
+    terracore::drivers::Sht41 sensor{*device, delay};
 
-    auto result = device->write(command);
+    auto measurement = sensor.measure();
 
-    if (!result) {
-        ESP_LOGE(TAG, "SHT41 write failed: %d",
-            static_cast<int>(result.error().native_code));
+    if (!measurement)
+    {
+        ESP_LOGE(
+            TAG,
+            "SHT41 measurement failed: code=%d, native=%d",
+            static_cast<int>(measurement.error().code),
+            static_cast<int>(measurement.error().native_code)
+        );
+
         return;
     }
 
-    esp_rom_delay_us(10'000);
-
-    result = device->read(buffer);
-
-    if (!result) {
-        ESP_LOGE(TAG, "SHT41 read failed: %d",
-            static_cast<int>(result.error().native_code));
-        return;
-    }
-
-    ESP_LOGI(TAG, "SHT41 test PASSED");
-
-    ESP_LOG_BUFFER_HEX(
+    ESP_LOGI(
         TAG,
-        buffer.data(),
-        buffer.size()
+        "Temperature: %.2f C",
+        static_cast<double>(measurement->temperature.value)
+    );
+
+    ESP_LOGI(
+        TAG,
+        "Humidity: %.2f %%",
+        static_cast<double>(measurement->humidity.percent)
     );
 }
 
