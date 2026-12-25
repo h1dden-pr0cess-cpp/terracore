@@ -25,6 +25,10 @@
 
 #include "terracore/drivers/sht41/sht41.hpp"
 
+#include "terracore/hal/freertos_delay.hpp"
+
+#include "terracore/drivers/scd41/scd41.hpp"
+
 namespace {
 
 
@@ -195,6 +199,83 @@ void test_sht41(const terracore::hal::I2cBus& bus) noexcept
     );
 }
 
+void test_scd41(const terracore::hal::I2cBus& bus) noexcept
+{
+    using namespace terracore;
+
+    auto device = hal::I2cDevice::create(bus, 0x62);
+
+    if (!device)
+    {
+        ESP_LOGE(TAG, "Failed to create SCD41 device");
+        return;
+    }
+
+    hal::FreeRtosDelay delay;
+    drivers::Scd41 sensor{*device, delay};
+
+    if (auto result = sensor.start_periodic_measurement(); !result)
+    {
+        ESP_LOGE(TAG, "Failed to start SCD41");
+        return;
+    }
+
+    ESP_LOGI(TAG, "SCD41 periodic measurement started");
+
+    for (int i = 0; i < 20; ++i)
+    {
+        delay.sleep_ms(500);
+
+        auto measurement = sensor.measure();
+
+        if (!measurement)
+        {
+            if (measurement.error().code == core::ErrorCode::NotReady)
+            {
+                ESP_LOGI(TAG, "SCD41: waiting for data...");
+                continue;
+            }
+
+            ESP_LOGE(
+                TAG,
+                "SCD41 error: code=%d, native=%d",
+                static_cast<int>(measurement.error().code),
+                static_cast<int>(measurement.error().native_code)
+            );
+
+            break;
+        }
+
+        ESP_LOGI(
+            TAG,
+            "CO2: %u ppm",
+            static_cast<unsigned>(measurement->co2.ppm)
+        );
+
+        ESP_LOGI(
+            TAG,
+            "Temperature: %.2f C",
+            static_cast<double>(measurement->temperature.value)
+        );
+
+        ESP_LOGI(
+            TAG,
+            "Humidity: %.2f %%",
+            static_cast<double>(measurement->humidity.percent)
+        );
+
+        break;
+    }
+
+    if (auto result = sensor.stop_periodic_measurement(); !result)
+    {
+        ESP_LOGE(TAG, "Failed to stop SCD41");
+        return;
+    }
+
+    ESP_LOGI(TAG, "SCD41 measurement stopped");
+}
+
 void test_ds3231(
     const terracore::hal::I2cBus& bus
 ) noexcept
@@ -312,15 +393,26 @@ extern "C" void app_main()
 
     ESP_LOGI(TAG, "I2C bus initialized successfully");
 
+
     scan_i2c(*bus);
 
-    test_sht41(*bus);
+
+    terracore::hal::FreeRtosDelay delay;
+
+    for(int i = 1;i < 10;++i)
+    {
+            test_scd41(*bus);
+            ESP_LOGI(TAG, "----------------------------------------");  
+            test_sht41(*bus);
+            delay.sleep_ms(10000);
+    }
+
     test_ds3231(*bus);
 
     test_delay();
 
     while (true) {
-        vTaskDelay(pdMS_TO_TICKS(1000));
+        vTaskDelay(pdMS_TO_TICKS(100000));
     }
 }
 
