@@ -1,33 +1,24 @@
-
-#include "terracore/hal/i2c_bus.hpp"
+#include <array>
+#include <span>
 
 #include "esp_log.h"
+#include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
-#include <array>
-
-#include "terracore/hal/i2c_device.hpp"
-#include "esp_rom_sys.h"
-
 #include "terracore/core/crc8.hpp"
 #include "terracore/core/endian.hpp"
+#include "terracore/core/datetime.hpp"
+
+#include "terracore/hal/i2c_bus.hpp"
+#include "terracore/hal/i2c_device.hpp"
+#include "terracore/hal/freertos_delay.hpp"
 
 #include "terracore/drivers/concepts/i2c_transport.hpp"
-
 #include "terracore/drivers/concepts/delay.hpp"
-
-#include "terracore/hal/freertos_delay.hpp"
-#include "terracore/drivers/concepts/delay.hpp"
-
-#include "esp_timer.h"
-#include "terracore/hal/freertos_delay.hpp"
-
 #include "terracore/drivers/sht41/sht41.hpp"
-
-#include "terracore/hal/freertos_delay.hpp"
-
 #include "terracore/drivers/scd41/scd41.hpp"
+#include "terracore/drivers/ds3231/ds3231.hpp"
 
 namespace {
 
@@ -138,6 +129,98 @@ static_assert(
         terracore::hal::FreeRtosDelay
     >
 );
+
+
+
+void test_ds3231(const terracore::hal::I2cBus& bus) noexcept
+{
+    using namespace terracore;
+
+    auto device = hal::I2cDevice::create(bus, 0x68);
+
+    if (!device)
+    {
+        ESP_LOGE(TAG, "Failed to create DS3231 device");
+        return;
+    }
+
+    drivers::Ds3231 rtc{*device};
+    hal::FreeRtosDelay delay;
+
+    // FIRST TEST ONLY: update the example UTC time below.
+    // Set this to false and reflash after successful initialization.
+    constexpr bool initialize_rtc = true;
+
+    if constexpr (initialize_rtc)
+    {
+        constexpr core::DateTime initial_time{
+            .year    = 2026,
+            .month   = 12,
+            .day     = 26,
+            .weekday = 6,  // Monday = 1, Saturday = 6.
+            .hour    = 6,
+            .minute  = 45,
+            .second  = 0
+        };
+
+        if (auto result = rtc.set_datetime(initial_time); !result)
+        {
+            ESP_LOGE(
+                TAG,
+                "RTC initialization failed: code=%d, native=%d",
+                static_cast<int>(result.error().code),
+                static_cast<int>(result.error().native_code)
+            );
+            return;
+        }
+
+        ESP_LOGI(TAG, "DS3231 initialized with manual UTC time");
+    }
+
+    auto valid = rtc.is_time_valid();
+
+    if (!valid)
+    {
+        ESP_LOGE(TAG, "Failed to read RTC status");
+        return;
+    }
+
+    if (!*valid)
+    {
+        ESP_LOGW(TAG, "RTC time is not reliable. Synchronization required.");
+        return;
+    }
+
+    for (int i = 0; i < 10; ++i)
+    {
+        auto datetime = rtc.get_datetime();
+
+        if (!datetime)
+        {
+            ESP_LOGE(
+                TAG,
+                "DS3231 error: code=%d, native=%d",
+                static_cast<int>(datetime.error().code),
+                static_cast<int>(datetime.error().native_code)
+            );
+
+            return;
+        }
+
+        ESP_LOGI(
+            TAG,
+            "DS3231: %02u.%02u.%04u | Time: %02u:%02u:%02u UTC",
+            static_cast<unsigned>(datetime->day),
+            static_cast<unsigned>(datetime->month),
+            static_cast<unsigned>(datetime->year),
+            static_cast<unsigned>(datetime->hour),
+            static_cast<unsigned>(datetime->minute),
+            static_cast<unsigned>(datetime->second)
+        );
+
+        delay.sleep_ms(1000);
+    }
+}
 
 void test_delay() noexcept
 {
@@ -276,44 +359,6 @@ void test_scd41(const terracore::hal::I2cBus& bus) noexcept
     ESP_LOGI(TAG, "SCD41 measurement stopped");
 }
 
-void test_ds3231(
-    const terracore::hal::I2cBus& bus
-) noexcept
-{
-    using namespace terracore;
-
-    auto device = hal::I2cDevice::create(bus, 0x68);
-
-    if (!device) {
-        ESP_LOGE(TAG, "Failed to create DS3231");
-        return;
-    }
-
-    constexpr std::array<core::u8, 1> tx{
-        0x00
-    };
-
-    std::array<core::u8, 7> rx{};
-
-    const auto result = device->write_read(tx, rx);
-
-    if (!result) {
-        ESP_LOGE(TAG, "DS3231 read failed: %d",
-            static_cast<int>(result.error().native_code));
-        return;
-    }
-
-    ESP_LOGI(TAG, "DS3231 test PASSED");
-
-    ESP_LOG_BUFFER_HEX(
-        TAG,
-        rx.data(),
-        rx.size()
-    );
-}
-
-
-
 void scan_i2c(
     const terracore::hal::I2cBus& bus
 ) noexcept
@@ -396,18 +441,18 @@ extern "C" void app_main()
 
     scan_i2c(*bus);
 
+    // Test the RTC immediately, before the longer sensor tests.
+    test_ds3231(*bus);
 
     terracore::hal::FreeRtosDelay delay;
 
-    for(int i = 1;i < 10;++i)
+    for (int i = 1; i < 10; ++i)
     {
-            test_scd41(*bus);
-            ESP_LOGI(TAG, "----------------------------------------");  
-            test_sht41(*bus);
-            delay.sleep_ms(10000);
+        test_scd41(*bus);
+        ESP_LOGI(TAG, "----------------------------------------");
+        test_sht41(*bus);
+        delay.sleep_ms(10000);
     }
-
-    test_ds3231(*bus);
 
     test_delay();
 
@@ -415,4 +460,3 @@ extern "C" void app_main()
         vTaskDelay(pdMS_TO_TICKS(100000));
     }
 }
-
