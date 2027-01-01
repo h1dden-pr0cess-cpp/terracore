@@ -5,6 +5,7 @@ idf_component_register(
     SRCS
         "main.cpp"
         "${TERRACORE_TESTS_DIR}/hardware/hardware_tests.cpp"
+        "${TERRACORE_TESTS_DIR}/hardware/wifi_test.cpp"
         "${TERRACORE_TESTS_DIR}/hardware/i2c_test.cpp"
         "${TERRACORE_TESTS_DIR}/hardware/sht41_test.cpp"
         "${TERRACORE_TESTS_DIR}/hardware/scd41_test.cpp"

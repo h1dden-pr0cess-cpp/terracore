@@ -7,6 +7,7 @@ class I2cBus;
 
 namespace terracore::tests {
 
+void test_wifi() noexcept;
 void scan_i2c(const hal::I2cBus& bus) noexcept;
 void test_sht41(const hal::I2cBus& bus) noexcept;
 void test_scd41(const hal::I2cBus& bus) noexcept;

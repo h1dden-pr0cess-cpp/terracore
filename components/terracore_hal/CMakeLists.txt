@@ -2,19 +2,21 @@ idf_component_register(
     SRCS
         "src/i2c_bus.cpp"
         "src/i2c_device.cpp"
+        "src/wifi.cpp"
 
     INCLUDE_DIRS
         "include"
 
     REQUIRES
-        esp_driver_i2c
         terracore_core
+        esp_driver_i2c
+        esp_event
+        esp_netif
 
     PRIV_REQUIRES
+        esp_wifi
+        nvs_flash
         log
 )
 
-target_compile_features(
-    ${COMPONENT_LIB}
-    PUBLIC cxx_std_23
-)
+target_compile_features(${COMPONENT_LIB} PUBLIC cxx_std_23)

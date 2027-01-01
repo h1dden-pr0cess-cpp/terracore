@@ -1,0 +1,21 @@
+CompileFlags:
+  CompilationDatabase: build
+
+  Add:
+    - -std=c++23
+    - -I/home/samsapi0l/repos/terracore/components/terracore_core/include
+    - -I/home/samsapi0l/repos/terracore/components/terracore_drivers/include
+    - -I/home/samsapi0l/repos/terracore/components/terracore_hal/include
+    - -I/home/samsapi0l/esp/esp-idf/components/esp_event/include
+    - -I/home/samsapi0l/esp/esp-idf/components/esp_wifi/include
+    - -I/home/samsapi0l/esp/esp-idf/components/esp_netif/include
+    - -I/home/samsapi0l/esp/esp-idf/components/nvs_flash/include
+
+  CompileFlags:
+  CompilationDatabase: build
+
+  Remove:
+    - -mlongcalls
+    - -fno-shrink-wrap
+    - -fstrict-volatile-bitfields
+    - -fno-tree-switch-conversion
