@@ -68,8 +68,11 @@ void test_wifi() noexcept
         if (current_state == hal::WifiState::Connected)
         {
             ESP_LOGI(TAG, "Wi-Fi connection test PASSED");
+
+            test_sntp();
+
             return;
-        }
+        } 
 
         if (current_state == hal::WifiState::Disconnected)
         {
