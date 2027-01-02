@@ -3,6 +3,8 @@ idf_component_register(
         "src/i2c_bus.cpp"
         "src/i2c_device.cpp"
         "src/wifi.cpp"
+        "src/sntp.cpp"
+        "src/system_clock.cpp"
 
     INCLUDE_DIRS
         "include"
@@ -17,6 +19,7 @@ idf_component_register(
         esp_wifi
         nvs_flash
         log
+        freertos
 )
 
 target_compile_features(${COMPONENT_LIB} PUBLIC cxx_std_23)
